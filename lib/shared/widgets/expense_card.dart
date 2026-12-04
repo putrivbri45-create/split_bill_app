@@ -1,16 +1,21 @@
 import 'package:flutter/material.dart';
 import '../../config/theme.dart';
 import '../../core/utils/currency_formatter.dart';
+import '../../features/expenses/domain/models/category_model.dart';
 import '../../features/expenses/domain/models/expense_model.dart';
 
 class ExpenseCard extends StatelessWidget {
   final ExpenseModel expense;
   final VoidCallback? onTap;
+  final VoidCallback? onEdit;
+  final VoidCallback? onDelete;
 
   const ExpenseCard({
     super.key,
     required this.expense,
     this.onTap,
+    this.onEdit,
+    this.onDelete,
   });
 
   @override
@@ -18,34 +23,17 @@ class ExpenseCard extends StatelessWidget {
     final palette = context.palette;
     final isDark = context.isDark;
 
-    IconData icon;
-    Color iconColor;
-    Color iconBg;
-
-    switch (expense.category.toLowerCase()) {
-      case 'makanan & minuman':
-      case 'makanan':
-        icon = Icons.restaurant_menu_rounded;
-        iconColor = const Color(0xFF00897B);
-        iconBg = isDark ? const Color(0xFF0A2E28) : const Color(0xFFE0F2F1);
-        break;
-      case 'transport':
-        icon = Icons.directions_car_rounded;
-        iconColor = const Color(0xFF0288D1);
-        iconBg = isDark ? const Color(0xFF0D2838) : const Color(0xFFE1F5FE);
-        break;
-      default:
-        icon = Icons.receipt_rounded;
-        iconColor = const Color(0xFF8E24AA);
-        iconBg = isDark ? const Color(0xFF2A1033) : const Color(0xFFF3E5F5);
-    }
+    final resolved = ExpenseCategoryModel.resolve(expense.category, const []);
+    final IconData icon = resolved.iconData;
+    final Color iconColor = resolved.color;
+    final Color iconBg = iconColor.withValues(alpha: isDark ? 0.22 : 0.12);
 
     final perPerson = expense.splits.isNotEmpty
         ? expense.totalAmount / expense.splits.length
         : expense.totalAmount;
 
     return GestureDetector(
-      onTap: onTap,
+      onTap: onTap ?? onEdit,
       child: Container(
         margin: const EdgeInsets.only(bottom: 12),
         padding: const EdgeInsets.all(16),
@@ -159,6 +147,40 @@ class ExpenseCard extends StatelessWidget {
                     fontSize: 11,
                   ),
                 ),
+                if (onEdit != null || onDelete != null) ...[
+                  const SizedBox(height: 6),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (onEdit != null)
+                        InkWell(
+                          onTap: onEdit,
+                          borderRadius: BorderRadius.circular(8),
+                          child: Padding(
+                            padding: const EdgeInsets.all(4),
+                            child: Icon(
+                              Icons.edit_outlined,
+                              size: 16,
+                              color: isDark ? AppColors.primaryFixed : AppColors.primary,
+                            ),
+                          ),
+                        ),
+                      if (onDelete != null)
+                        InkWell(
+                          onTap: onDelete,
+                          borderRadius: BorderRadius.circular(8),
+                          child: Padding(
+                            padding: const EdgeInsets.all(4),
+                            child: Icon(
+                              Icons.delete_outline_rounded,
+                              size: 16,
+                              color: isDark ? const Color(0xFFFFB4AB) : AppColors.error,
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ],
               ],
             ),
           ],

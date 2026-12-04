@@ -49,6 +49,12 @@
 	</dict>
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
+	<key>NSContactsUsageDescription</key>
+	<string>Patungan membutuhkan akses kontak untuk mengimpor teman ke dalam grup patungan.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Patungan membutuhkan akses galeri untuk mengganti foto profil Anda.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Patungan membutuhkan akses kamera untuk mengambil foto profil Anda.</string>
 	<key>UILaunchStoryboardName</key>
 	<string>LaunchScreen</string>
 	<key>UIMainStoryboardFile</key>

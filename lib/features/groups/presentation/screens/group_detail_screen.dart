@@ -5,9 +5,13 @@ import '../../../../config/theme.dart';
 import '../../../../config/routes.dart';
 import '../../../../core/utils/currency_formatter.dart';
 import '../../../../shared/widgets/expense_card.dart';
+import '../../../../shared/widgets/delete_expense_dialog.dart';
+import '../../../expenses/domain/models/expense_model.dart';
 import '../../../expenses/presentation/bloc/expense_bloc.dart';
 import '../bloc/group_bloc.dart';
+import '../../domain/models/contact_model.dart';
 import '../../domain/models/group_model.dart';
+import 'select_contacts_screen.dart';
 
 class GroupDetailScreen extends StatefulWidget {
   final GroupModel group;
@@ -85,6 +89,35 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
         content: Text('Grup "${widget.group.name}" berhasil dihapus'),
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      ),
+    );
+  }
+
+  Future<void> _openEditExpense(ExpenseModel expense) async {
+    await Navigator.pushNamed(
+      context,
+      AppRoutes.editExpense,
+      arguments: expense,
+    );
+    if (mounted) {
+      context.read<ExpenseBloc>().add(LoadGroupExpensesEvent(widget.group.id));
+      context.read<GroupBloc>().add(LoadGroupsEvent());
+    }
+  }
+
+  Future<void> _confirmDeleteExpense(ExpenseModel expense) async {
+    final confirmed = await showDeleteExpenseDialog(
+      context,
+      transactionTitle: expense.title,
+    );
+    if (!confirmed || !mounted) return;
+
+    context.read<ExpenseBloc>().add(DeleteExpenseEvent(expense.id));
+    context.read<GroupBloc>().add(LoadGroupsEvent());
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('Pengeluaran "${expense.title}" berhasil dihapus'),
+        behavior: SnackBarBehavior.floating,
       ),
     );
   }
@@ -320,7 +353,15 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
                           Row(
                             mainAxisAlignment: MainAxisAlignment.spaceAround,
                             children: group.members.map((m) {
-                              final initial = m.userName.isNotEmpty ? m.userName.substring(0, 2).toUpperCase() : 'M';
+                              final trimmedName = m.userName.trim();
+                              final initial = trimmedName.isNotEmpty
+                                  ? trimmedName
+                                      .substring(
+                                        0,
+                                        trimmedName.length >= 2 ? 2 : 1,
+                                      )
+                                      .toUpperCase()
+                                  : 'M';
                               final isHost = m.role == 'admin';
                               final isUser = m.userName.contains('Anda') || m.userName.contains('Putri') || m.userName.contains('Dimas');
 
@@ -529,8 +570,35 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
 
                           if (state is ExpenseLoaded) {
                             final list = state.expenses;
+                            if (list.isEmpty) {
+                              return Container(
+                                width: double.infinity,
+                                padding: const EdgeInsets.all(24),
+                                decoration: BoxDecoration(
+                                  color: palette.card,
+                                  borderRadius: BorderRadius.circular(20),
+                                  border: Border.all(color: palette.cardBorder),
+                                ),
+                                child: Column(
+                                  children: [
+                                    Icon(Icons.receipt_long_outlined, size: 40, color: palette.outline),
+                                    const SizedBox(height: 8),
+                                    Text(
+                                      'Belum ada pengeluaran di grup ini',
+                                      style: AppText.bodyMedium.copyWith(color: palette.onSurfaceVariant),
+                                    ),
+                                  ],
+                                ),
+                              );
+                            }
                             return Column(
-                              children: list.map((e) => ExpenseCard(expense: e)).toList(),
+                              children: list.map((e) {
+                                return ExpenseCard(
+                                  expense: e,
+                                  onEdit: () => _openEditExpense(e),
+                                  onDelete: () => _confirmDeleteExpense(e),
+                                );
+                              }).toList(),
                             );
                           }
 
@@ -666,6 +734,92 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
                           ),
                         );
                       }),
+                      const SizedBox(height: 12),
+                      OutlinedButton.icon(
+                        onPressed: () async {
+                          final groupBloc = context.read<GroupBloc>();
+                          final messenger = ScaffoldMessenger.of(context);
+                          final existingPhones = group.members
+                              .map((m) => m.phoneNumber ?? '')
+                              .where((p) => p.isNotEmpty)
+                              .toSet();
+                          final picked = await Navigator.push<List<ContactModel>>(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => SelectContactsScreen(
+                                alreadySelectedPhones: existingPhones,
+                              ),
+                            ),
+                          );
+                          if (picked != null && picked.isNotEmpty && mounted) {
+                            final newMembers = <GroupMemberModel>[];
+                            for (final c in picked) {
+                              final exists = group.members.any((m) =>
+                                  (m.phoneNumber != null &&
+                                      m.phoneNumber == c.phoneNumber) ||
+                                  m.userName.toLowerCase() == c.name.toLowerCase());
+                              if (!exists) {
+                                newMembers.add(GroupMemberModel(
+                                  id: '',
+                                  groupId: group.id,
+                                  userId: 'user-${c.id}',
+                                  userName: c.name,
+                                  phoneNumber: c.phoneNumber,
+                                ));
+                              }
+                            }
+                            if (newMembers.isNotEmpty) {
+                              groupBloc.add(
+                                AddGroupMembersEvent(
+                                  groupId: group.id,
+                                  members: newMembers,
+                                ),
+                              );
+                              messenger.showSnackBar(
+                                SnackBar(
+                                  content: Text(
+                                    '${newMembers.length} kontak ditambahkan ke grup',
+                                  ),
+                                ),
+                              );
+                            }
+                          }
+                        },
+                        icon: const Icon(Icons.person_add_alt_1_outlined, size: 18),
+                        label: const Text('Import Anggota dari Kontak'),
+                      ),
+                      const SizedBox(height: 10),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: OutlinedButton.icon(
+                              onPressed: () {
+                                Navigator.pushNamed(
+                                  context,
+                                  AppRoutes.debtSummary,
+                                  arguments: group,
+                                );
+                              },
+                              icon: const Icon(Icons.copy_rounded, size: 16),
+                              label: const Text('Ringkasan Utang'),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: OutlinedButton.icon(
+                              onPressed: () {
+                                Navigator.pushNamed(
+                                  context,
+                                  AppRoutes.paymentReminder,
+                                  arguments: group,
+                                );
+                              },
+                              icon: const Icon(Icons.send_rounded, size: 16),
+                              label: const Text('Pengingat Bayar'),
+                            ),
+                          ),
+                        ],
+                      ),
                     ],
 
                     const SizedBox(height: 80),

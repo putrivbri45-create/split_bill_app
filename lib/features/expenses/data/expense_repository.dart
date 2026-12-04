@@ -7,6 +7,8 @@ abstract class ExpenseRepository {
   Future<List<ExpenseModel>> getExpensesByGroup(String groupId);
   Future<List<ExpenseModel>> getAllExpenses();
   Future<ExpenseModel> addExpense(ExpenseModel expense);
+  Future<ExpenseModel> updateExpense(ExpenseModel expense);
+  Future<void> deleteExpense(String expenseId);
 }
 
 class ExpenseRepositoryImpl implements ExpenseRepository {
@@ -157,21 +159,23 @@ class ExpenseRepositoryImpl implements ExpenseRepository {
           final List<ExpenseModel> list = [];
           for (final row in res) {
             final expId = row[0].toString();
+            final rowGroupId = row[1].toString();
             final spRes = await _db.executeParams(
               '''
               SELECT 
                 s.id, 
                 s.expense_id, 
                 s.user_id, 
-                COALESCE(u.full_name, 'Member') AS user_name,
+                COALESCE(u.full_name, gm.display_name, 'Member') AS user_name,
                 s.amount_owed, 
                 s.is_settled, 
                 s.settled_at 
               FROM expense_splits s
               LEFT JOIN users u ON s.user_id = u.id
+              LEFT JOIN group_members gm ON (gm.group_id = \$2 AND s.user_id = gm.user_id)
               WHERE s.expense_id = \$1;
               ''',
-              [expId],
+              [expId, rowGroupId],
             );
             final splits = spRes.map((s) => ExpenseSplitModel(
               id: s[0].toString(),
@@ -249,21 +253,23 @@ class ExpenseRepositoryImpl implements ExpenseRepository {
           final List<ExpenseModel> list = [];
           for (final row in res) {
             final expId = row[0].toString();
+            final rowGroupId = row[1].toString();
             final spRes = await _db.executeParams(
               '''
               SELECT 
                 s.id, 
                 s.expense_id, 
                 s.user_id, 
-                COALESCE(u.full_name, 'Member') AS user_name,
+                COALESCE(u.full_name, gm.display_name, 'Member') AS user_name,
                 s.amount_owed, 
                 s.is_settled, 
                 s.settled_at 
               FROM expense_splits s
               LEFT JOIN users u ON s.user_id = u.id
+              LEFT JOIN group_members gm ON (gm.group_id = \$2 AND s.user_id = gm.user_id)
               WHERE s.expense_id = \$1;
               ''',
-              [expId],
+              [expId, rowGroupId],
             );
             final splits = spRes.map((s) => ExpenseSplitModel(
               id: s[0].toString(),
@@ -294,6 +300,7 @@ class ExpenseRepositoryImpl implements ExpenseRepository {
           }
           return list;
         }
+        return [];
       } catch (e) {
         debugPrint('Error getting all expenses: $e');
       }
@@ -353,5 +360,88 @@ class ExpenseRepositoryImpl implements ExpenseRepository {
     }
 
     return newExpense;
+  }
+
+  @override
+  Future<ExpenseModel> updateExpense(ExpenseModel expense) async {
+    final populatedSplits = expense.splits.map((s) {
+      return s.copyWith(
+        id: s.id.isEmpty ? 'sp-${_uuid.v4().substring(0, 6)}' : s.id,
+        expenseId: expense.id,
+      );
+    }).toList();
+
+    final updatedExpense = expense.copyWith(splits: populatedSplits);
+
+    final idx = _mockExpenses.indexWhere((e) => e.id == expense.id);
+    if (idx != -1) {
+      _mockExpenses[idx] = updatedExpense;
+    }
+
+    if (_db.isConfigured) {
+      try {
+        await _db.executeParams(
+          '''
+          UPDATE expenses
+          SET title = \$1,
+              total_amount = \$2,
+              category = \$3,
+              payer_id = \$4,
+              split_type = \$5,
+              note = \$6,
+              expense_date = \$7
+          WHERE id = \$8;
+          ''',
+          [
+            updatedExpense.title,
+            updatedExpense.totalAmount,
+            updatedExpense.category,
+            updatedExpense.payerId,
+            updatedExpense.splitType,
+            updatedExpense.note,
+            updatedExpense.expenseDate,
+            updatedExpense.id,
+          ],
+        );
+
+        await _db.executeParams(
+          'DELETE FROM expense_splits WHERE expense_id = \$1;',
+          [updatedExpense.id],
+        );
+
+        for (final sp in populatedSplits) {
+          await _db.executeParams(
+            'INSERT INTO expense_splits (id, expense_id, user_id, amount_owed, is_settled) VALUES (\$1, \$2, \$3, \$4, \$5);',
+            [sp.id, updatedExpense.id, sp.userId, sp.amountOwed, sp.isSettled ? 1 : 0],
+          );
+        }
+      } catch (e) {
+        debugPrint('Error updating expense in SQLite: $e');
+        rethrow;
+      }
+    }
+
+    return updatedExpense;
+  }
+
+  @override
+  Future<void> deleteExpense(String expenseId) async {
+    _mockExpenses.removeWhere((e) => e.id == expenseId);
+
+    if (_db.isConfigured) {
+      try {
+        await _db.executeParams(
+          'DELETE FROM expense_splits WHERE expense_id = \$1;',
+          [expenseId],
+        );
+        await _db.executeParams(
+          'DELETE FROM expenses WHERE id = \$1;',
+          [expenseId],
+        );
+      } catch (e) {
+        debugPrint('Error deleting expense from SQLite: $e');
+        rethrow;
+      }
+    }
   }
 }

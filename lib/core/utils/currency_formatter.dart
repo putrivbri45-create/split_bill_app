@@ -15,6 +15,9 @@ class CurrencyFormatter {
     if (!withSpace) {
       return formatted.replaceAll('Rp ', 'Rp');
     }
+    if (formatted.startsWith('Rp') && !formatted.startsWith('Rp ')) {
+      return formatted.replaceFirst('Rp', 'Rp ');
+    }
     return formatted;
   }
 

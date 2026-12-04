@@ -26,6 +26,20 @@ class AddExpenseEvent extends ExpenseEvent {
   List<Object?> get props => [expense];
 }
 
+class UpdateExpenseEvent extends ExpenseEvent {
+  final ExpenseModel expense;
+  const UpdateExpenseEvent(this.expense);
+  @override
+  List<Object?> get props => [expense];
+}
+
+class DeleteExpenseEvent extends ExpenseEvent {
+  final String expenseId;
+  const DeleteExpenseEvent(this.expenseId);
+  @override
+  List<Object?> get props => [expenseId];
+}
+
 // STATES
 abstract class ExpenseState extends Equatable {
   const ExpenseState();
@@ -75,6 +89,8 @@ class ExpenseBloc extends Bloc<ExpenseEvent, ExpenseState> {
     on<LoadGroupExpensesEvent>(_onLoadGroupExpenses);
     on<LoadAllExpensesEvent>(_onLoadAllExpenses);
     on<AddExpenseEvent>(_onAddExpense);
+    on<UpdateExpenseEvent>(_onUpdateExpense);
+    on<DeleteExpenseEvent>(_onDeleteExpense);
   }
 
   Future<void> _onLoadGroupExpenses(LoadGroupExpensesEvent event, Emitter<ExpenseState> emit) async {
@@ -107,6 +123,36 @@ class ExpenseBloc extends Bloc<ExpenseEvent, ExpenseState> {
       emit(ExpenseLoaded(expenses: updated, activeGroupId: currentGroup));
     } catch (e) {
       emit(ExpenseError('Gagal menambahkan pengeluaran: ${e.toString()}'));
+    }
+  }
+
+  Future<void> _onUpdateExpense(UpdateExpenseEvent event, Emitter<ExpenseState> emit) async {
+    try {
+      final updatedExpense = await expenseRepository.updateExpense(event.expense);
+      if (state is ExpenseLoaded) {
+        final current = state as ExpenseLoaded;
+        final updatedList = current.expenses.map((e) {
+          return e.id == updatedExpense.id ? updatedExpense : e;
+        }).toList();
+        emit(current.copyWith(expenses: updatedList));
+      } else {
+        emit(ExpenseLoaded(expenses: [updatedExpense], activeGroupId: updatedExpense.groupId));
+      }
+    } catch (e) {
+      emit(ExpenseError('Gagal memperbarui pengeluaran: ${e.toString()}'));
+    }
+  }
+
+  Future<void> _onDeleteExpense(DeleteExpenseEvent event, Emitter<ExpenseState> emit) async {
+    try {
+      await expenseRepository.deleteExpense(event.expenseId);
+      if (state is ExpenseLoaded) {
+        final current = state as ExpenseLoaded;
+        final updatedList = current.expenses.where((e) => e.id != event.expenseId).toList();
+        emit(current.copyWith(expenses: updatedList));
+      }
+    } catch (e) {
+      emit(ExpenseError('Gagal menghapus pengeluaran: ${e.toString()}'));
     }
   }
 }

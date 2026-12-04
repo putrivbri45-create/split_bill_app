@@ -4,6 +4,7 @@ abstract class NotificationRepository {
   Future<List<NotificationModel>> getNotifications();
   Future<void> markAllAsRead();
   Future<void> markAsRead(String id);
+  Future<void> addNotification(NotificationModel notification);
   int getUnreadCount();
 }
 
@@ -70,6 +71,11 @@ class NotificationRepositoryImpl implements NotificationRepository {
     if (idx != -1) {
       _mockNotifications[idx] = _mockNotifications[idx].copyWith(isRead: true);
     }
+  }
+
+  @override
+  Future<void> addNotification(NotificationModel notification) async {
+    _mockNotifications.insert(0, notification);
   }
 
   @override

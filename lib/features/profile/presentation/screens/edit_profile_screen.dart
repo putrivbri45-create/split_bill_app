@@ -1,7 +1,10 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:image_picker/image_picker.dart';
 import '../../../../config/theme.dart';
 import '../../../auth/presentation/bloc/auth_bloc.dart';
+import '../../../../shared/widgets/app_avatar.dart';
 import '../../../../shared/widgets/custom_button.dart';
 
 class EditProfileScreen extends StatefulWidget {
@@ -25,6 +28,31 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   bool _shareContactWithGroup = true;
   bool _whatsappNotification = true;
   bool _isSaving = false;
+  final ImagePicker _picker = ImagePicker();
+
+  Future<void> _pickAvatarFromDevice(ImageSource source) async {
+    try {
+      final XFile? picked = await _picker.pickImage(
+        source: source,
+        maxWidth: 512,
+        maxHeight: 512,
+        imageQuality: 85,
+      );
+      if (picked == null) return;
+      final bytes = await picked.readAsBytes();
+      final ext = picked.name.toLowerCase().endsWith('.png') ? 'png' : 'jpeg';
+      final dataUri = 'data:image/$ext;base64,${base64Encode(bytes)}';
+      if (mounted) {
+        setState(() => _selectedAvatar = dataUri);
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Gagal memilih foto: $e')),
+        );
+      }
+    }
+  }
 
   final List<String> _avatarPresets = [
     'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=300&q=80',
@@ -177,6 +205,38 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                 }).toList(),
               ),
               const SizedBox(height: 24),
+              Row(
+                children: [
+                  Expanded(
+                    child: ElevatedButton.icon(
+                      icon: const Icon(Icons.photo_library_outlined),
+                      label: const Text('Dari Album'),
+                      onPressed: () {
+                        Navigator.pop(ctx);
+                        _pickAvatarFromDevice(ImageSource.gallery);
+                      },
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                      ),
+                      icon: const Icon(Icons.camera_alt_outlined),
+                      label: const Text('Kamera'),
+                      onPressed: () {
+                        Navigator.pop(ctx);
+                        _pickAvatarFromDevice(ImageSource.camera);
+                      },
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
               Row(
                 children: [
                   Expanded(
@@ -339,11 +399,6 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                             height: 96,
                             decoration: BoxDecoration(
                               shape: BoxShape.circle,
-                              color: AppColors.primaryFixedDim,
-                              border: Border.all(
-                                color: isDark ? AppColors.primaryFixed : AppColors.primary,
-                                width: 3,
-                              ),
                               boxShadow: [
                                 BoxShadow(
                                   color: AppColors.primary.withOpacity(0.18),
@@ -352,17 +407,12 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                                 ),
                               ],
                             ),
-                            child: ClipOval(
-                              child: Image.network(
-                                _selectedAvatar,
-                                width: 96,
-                                height: 96,
-                                fit: BoxFit.cover,
-                                errorBuilder: (context, error, stackTrace) => Container(
-                                  color: AppColors.primaryFixedDim,
-                                  child: const Icon(Icons.person, size: 48, color: AppColors.primary),
-                                ),
-                              ),
+                            child: AppAvatar(
+                              imageSource: _selectedAvatar,
+                              fallbackName: _nameController.text,
+                              size: 96,
+                              borderWidth: 3,
+                              borderColor: isDark ? AppColors.primaryFixed : AppColors.primary,
                             ),
                           ),
                           Positioned(

@@ -187,6 +187,32 @@ class _GroupsListScreenState extends State<GroupsListScreen> {
                     );
                   }
 
+                  if (state is GroupError) {
+                    return Center(
+                      child: Padding(
+                        padding: const EdgeInsets.all(24),
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            const Icon(Icons.error_outline, size: 48, color: AppColors.error),
+                            const SizedBox(height: 12),
+                            Text(
+                              state.message,
+                              textAlign: TextAlign.center,
+                              style: AppText.bodyMedium.copyWith(color: palette.onSurface),
+                            ),
+                            const SizedBox(height: 12),
+                            ElevatedButton(
+                              onPressed: () =>
+                                  context.read<GroupBloc>().add(LoadGroupsEvent()),
+                              child: const Text('Muat Ulang'),
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  }
+
                   return const SizedBox.shrink();
                 },
               ),

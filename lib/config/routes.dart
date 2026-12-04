@@ -7,12 +7,20 @@ import '../features/groups/presentation/screens/create_group_screen.dart';
 import '../features/groups/presentation/screens/group_detail_screen.dart';
 import '../features/groups/presentation/screens/groups_list_screen.dart';
 import '../features/expenses/presentation/screens/add_expense_screen.dart';
+import '../features/expenses/presentation/screens/edit_expense_screen.dart';
+import '../features/expenses/presentation/screens/expense_categories_screen.dart';
+import '../features/expenses/domain/models/expense_model.dart';
 import '../features/settlements/presentation/screens/split_summary_screen.dart';
+import '../features/settlements/presentation/screens/debt_summary_screen.dart';
+import '../features/settlements/presentation/screens/payment_reminder_screen.dart';
 import '../features/history/presentation/screens/transaction_history_screen.dart';
 import '../features/profile/presentation/screens/user_profile_screen.dart';
 import '../features/profile/presentation/screens/edit_profile_screen.dart';
+import '../features/profile/presentation/screens/profile_photo_screen.dart';
+import '../features/settings/presentation/screens/settings_screen.dart';
 import '../features/notifications/presentation/screens/notifications_screen.dart';
 import '../features/groups/domain/models/group_model.dart';
+import '../features/groups/presentation/screens/select_contacts_screen.dart';
 
 class AppRoutes {
   static const String splash = '/';
@@ -23,11 +31,18 @@ class AppRoutes {
   static const String groupDetail = '/group-detail';
   static const String groupsList = '/groups-list';
   static const String addExpense = '/add-expense';
+  static const String editExpense = '/edit-expense';
+  static const String expenseCategories = '/expense-categories';
   static const String splitSummary = '/split-summary';
+  static const String debtSummary = '/debt-summary';
+  static const String paymentReminder = '/payment-reminder';
   static const String history = '/history';
   static const String profile = '/profile';
   static const String editProfile = '/edit-profile';
+  static const String profilePhoto = '/profile-photo';
+  static const String settings = '/settings';
   static const String notifications = '/notifications';
+  static const String selectContacts = '/select-contacts';
 
   static Route<dynamic> onGenerateRoute(RouteSettings routeSettings) {
     switch (routeSettings.name) {
@@ -49,15 +64,32 @@ class AppRoutes {
       case addExpense:
         final group = routeSettings.arguments as GroupModel;
         return MaterialPageRoute(builder: (_) => AddExpenseScreen(group: group));
+      case editExpense:
+        final expense = routeSettings.arguments as ExpenseModel;
+        return MaterialPageRoute(builder: (_) => EditExpenseScreen(expense: expense));
+      case expenseCategories:
+        return MaterialPageRoute(builder: (_) => const ExpenseCategoriesScreen());
       case splitSummary:
         final group = routeSettings.arguments as GroupModel;
         return MaterialPageRoute(builder: (_) => SplitSummaryScreen(group: group));
+      case debtSummary:
+        final group = routeSettings.arguments as GroupModel;
+        return MaterialPageRoute(builder: (_) => DebtSummaryScreen(group: group));
+      case paymentReminder:
+        final group = routeSettings.arguments as GroupModel;
+        return MaterialPageRoute(builder: (_) => PaymentReminderScreen(group: group));
       case history:
         return MaterialPageRoute(builder: (_) => const TransactionHistoryScreen());
       case profile:
         return MaterialPageRoute(builder: (_) => const UserProfileScreen());
       case editProfile:
         return MaterialPageRoute(builder: (_) => const EditProfileScreen());
+      case profilePhoto:
+        return MaterialPageRoute(builder: (_) => const ProfilePhotoScreen());
+      case settings:
+        return MaterialPageRoute(builder: (_) => const SettingsScreen());
+      case selectContacts:
+        return MaterialPageRoute(builder: (_) => const SelectContactsScreen());
       case notifications:
         return MaterialPageRoute(builder: (_) => const NotificationsScreen());
       default:

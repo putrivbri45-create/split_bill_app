@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../config/theme.dart';
 import '../../../../config/routes.dart';
+import '../../../../shared/widgets/app_avatar.dart';
 import '../../../../shared/widgets/balance_card.dart';
 import '../../../../shared/widgets/group_card.dart';
 import '../../../../shared/widgets/custom_button.dart';
@@ -119,41 +120,35 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                     return Row(
                       children: [
                         // Avatar with online status
-                        Stack(
-                          children: [
-                            Container(
-                              width: 48,
-                              height: 48,
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                color: AppColors.primaryFixedDim,
-                                border: Border.all(
-                                  color: Colors.white,
-                                  width: 2,
-                                ),
-                                image: DecorationImage(
-                                  image: NetworkImage(userAvatar),
-                                  fit: BoxFit.cover,
-                                ),
+                        GestureDetector(
+                          onTap: () => Navigator.pushNamed(context, AppRoutes.profilePhoto),
+                          child: Stack(
+                            children: [
+                              AppAvatar(
+                                imageSource: userAvatar,
+                                fallbackName: userName,
+                                size: 48,
+                                borderWidth: 2,
+                                borderColor: Colors.white,
                               ),
-                            ),
-                            Positioned(
-                              bottom: 0,
-                              right: 0,
-                              child: Container(
-                                width: 14,
-                                height: 14,
-                                decoration: BoxDecoration(
-                                  color: AppColors.primaryContainer,
-                                  shape: BoxShape.circle,
-                                  border: Border.all(
-                                    color: Colors.white,
-                                    width: 2,
+                              Positioned(
+                                bottom: 0,
+                                right: 0,
+                                child: Container(
+                                  width: 14,
+                                  height: 14,
+                                  decoration: BoxDecoration(
+                                    color: AppColors.primaryContainer,
+                                    shape: BoxShape.circle,
+                                    border: Border.all(
+                                      color: Colors.white,
+                                      width: 2,
+                                    ),
                                   ),
                                 ),
                               ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
                         const SizedBox(width: 12),
                         Expanded(
@@ -177,6 +172,26 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                             ],
                           ),
                         ),
+                        // Settings quick access button
+                        GestureDetector(
+                          onTap: () => Navigator.pushNamed(context, AppRoutes.settings),
+                          child: Container(
+                            width: 44,
+                            height: 44,
+                            decoration: BoxDecoration(
+                              color: palette.card,
+                              shape: BoxShape.circle,
+                              border: Border.all(color: palette.cardBorder),
+                              boxShadow: AppShadows.card,
+                            ),
+                            child: Icon(
+                              Icons.settings_outlined,
+                              color: palette.onSurface,
+                              size: 21,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
                         // Notification Bell
                         Builder(
                           builder: (context) {
@@ -434,6 +449,33 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                             onDelete: () => _confirmDeleteGroup(g),
                           );
                         }).toList(),
+                      );
+                    }
+
+                    if (state is GroupError) {
+                      return Container(
+                        padding: const EdgeInsets.all(16),
+                        decoration: BoxDecoration(
+                          color: palette.errorTint,
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                        child: Row(
+                          children: [
+                            const Icon(Icons.error_outline, color: AppColors.error),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Text(
+                                state.message,
+                                style: AppText.bodySm.copyWith(color: palette.onSurface),
+                              ),
+                            ),
+                            TextButton(
+                              onPressed: () =>
+                                  context.read<GroupBloc>().add(LoadGroupsEvent()),
+                              child: const Text('Coba Lagi'),
+                            ),
+                          ],
+                        ),
                       );
                     }
 

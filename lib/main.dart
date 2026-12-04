@@ -6,8 +6,10 @@ import 'config/theme.dart';
 import 'core/database/database_service.dart';
 import 'features/auth/data/auth_repository.dart';
 import 'features/auth/presentation/bloc/auth_bloc.dart';
+import 'features/groups/data/contact_repository.dart';
 import 'features/groups/data/group_repository.dart';
 import 'features/groups/presentation/bloc/group_bloc.dart';
+import 'features/expenses/data/category_repository.dart';
 import 'features/expenses/data/expense_repository.dart';
 import 'features/expenses/presentation/bloc/expense_bloc.dart';
 import 'features/settlements/data/settlement_repository.dart';
@@ -44,6 +46,8 @@ class SplitBillApp extends StatelessWidget {
     final groupRepository = GroupRepositoryImpl();
     final expenseRepository = ExpenseRepositoryImpl();
     final settlementRepository = SettlementRepositoryImpl();
+    final categoryRepository = CategoryRepositoryImpl();
+    final contactRepository = ContactRepositoryImpl();
 
     return MultiRepositoryProvider(
       providers: [
@@ -51,6 +55,8 @@ class SplitBillApp extends StatelessWidget {
         RepositoryProvider<GroupRepository>.value(value: groupRepository),
         RepositoryProvider<ExpenseRepository>.value(value: expenseRepository),
         RepositoryProvider<SettlementRepository>.value(value: settlementRepository),
+        RepositoryProvider<CategoryRepository>.value(value: categoryRepository),
+        RepositoryProvider<ContactRepository>.value(value: contactRepository),
       ],
       child: MultiBlocProvider(
         providers: [
@@ -61,7 +67,10 @@ class SplitBillApp extends StatelessWidget {
             create: (_) => AuthBloc(authRepository: authRepository),
           ),
           BlocProvider<GroupBloc>(
-            create: (_) => GroupBloc(groupRepository: groupRepository),
+            create: (_) => GroupBloc(
+              groupRepository: groupRepository,
+              expenseRepository: expenseRepository,
+            ),
           ),
           BlocProvider<ExpenseBloc>(
             create: (_) => ExpenseBloc(expenseRepository: expenseRepository),

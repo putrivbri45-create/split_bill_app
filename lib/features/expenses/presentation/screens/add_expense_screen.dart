@@ -7,7 +7,10 @@ import '../../../../shared/widgets/custom_button.dart';
 import '../bloc/expense_bloc.dart';
 import '../../../groups/presentation/bloc/group_bloc.dart';
 import '../../../groups/domain/models/group_model.dart';
+import '../../data/category_repository.dart';
+import '../../domain/models/category_model.dart';
 import '../../domain/models/expense_model.dart';
+import 'expense_categories_screen.dart';
 
 class AddExpenseScreen extends StatefulWidget {
   final GroupModel group;
@@ -24,7 +27,7 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
   final TextEditingController _noteController = TextEditingController(text: 'Makan malam di restoran Seafood.');
 
   double _totalAmount = 200000.0;
-  String _selectedCategory = 'Makanan & Minuman';
+  String _selectedCategory = 'Makanan';
   String? _payerId;
   String _payerName = 'Ani';
   final SplitMethod _splitMethod = SplitMethod.equal;
@@ -34,13 +37,12 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
   final Map<String, double> _percentages = {};
   final List<SplitItem> _items = [];
 
-  final List<String> _categories = [
-    'Makanan & Minuman',
-    'Transport',
-    'Hiburan',
-    'Belanja',
-    'Akomodasi',
-    'Lainnya',
+  List<ExpenseCategoryModel> _categories = [
+    const ExpenseCategoryModel(id: 'cat-makanan', name: 'Makanan', iconName: 'restaurant', colorHex: 0xFFEA580C, isDefault: true),
+    const ExpenseCategoryModel(id: 'cat-transportasi', name: 'Transportasi', iconName: 'directions_bus', colorHex: 0xFF0284C7, isDefault: true),
+    const ExpenseCategoryModel(id: 'cat-belanja', name: 'Belanja', iconName: 'shopping_bag', colorHex: 0xFFE11D48, isDefault: true),
+    const ExpenseCategoryModel(id: 'cat-hiburan', name: 'Hiburan', iconName: 'sports_esports', colorHex: 0xFF4F46E5, isDefault: true),
+    const ExpenseCategoryModel(id: 'cat-lainnya', name: 'Lainnya', iconName: 'more_horiz', colorHex: 0xFF0D9488, isDefault: true),
   ];
 
   @override
@@ -50,6 +52,25 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
     if (widget.group.members.isNotEmpty) {
       _payerId = widget.group.members.first.userId;
       _payerName = widget.group.members.first.userName;
+    }
+    _loadCategories();
+  }
+
+  Future<void> _loadCategories() async {
+    CategoryRepository repo;
+    try {
+      repo = RepositoryProvider.of<CategoryRepository>(context);
+    } catch (_) {
+      repo = CategoryRepositoryImpl();
+    }
+    final list = await repo.getCategories();
+    if (mounted && list.isNotEmpty) {
+      setState(() {
+        _categories = list;
+        if (!_categories.any((c) => c.name == _selectedCategory)) {
+          _selectedCategory = _categories.first.name;
+        }
+      });
     }
   }
 
@@ -330,18 +351,47 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(
-                            'Kategori',
-                            style: AppText.bodyMedium.copyWith(fontWeight: FontWeight.w600, color: palette.onSurface),
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Text(
+                                'Kategori',
+                                style: AppText.bodyMedium.copyWith(fontWeight: FontWeight.w600, color: palette.onSurface),
+                              ),
+                              TextButton.icon(
+                                onPressed: () async {
+                                  final picked = await Navigator.push<String>(
+                                    context,
+                                    MaterialPageRoute(
+                                      builder: (_) => ExpenseCategoriesScreen(
+                                        selectMode: true,
+                                        selectedCategoryName: _selectedCategory,
+                                      ),
+                                    ),
+                                  );
+                                  await _loadCategories();
+                                  if (picked != null && mounted) {
+                                    setState(() => _selectedCategory = picked);
+                                  }
+                                },
+                                icon: const Icon(Icons.add_circle_outline_rounded, size: 15),
+                                label: const Text('Kelola'),
+                                style: TextButton.styleFrom(
+                                  padding: EdgeInsets.zero,
+                                  minimumSize: Size.zero,
+                                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                ),
+                              ),
+                            ],
                           ),
                           const SizedBox(height: 10),
                           SingleChildScrollView(
                             scrollDirection: Axis.horizontal,
                             child: Row(
                               children: _categories.map((cat) {
-                                final isSelected = _selectedCategory == cat;
+                                final isSelected = _selectedCategory == cat.name;
                                 return GestureDetector(
-                                  onTap: () => setState(() => _selectedCategory = cat),
+                                  onTap: () => setState(() => _selectedCategory = cat.name),
                                   child: Container(
                                     margin: const EdgeInsets.only(right: 8),
                                     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
@@ -352,13 +402,13 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
                                     child: Row(
                                       children: [
                                         Icon(
-                                          Icons.category_rounded,
+                                          cat.iconData,
                                           size: 14,
-                                          color: isSelected ? Colors.white : palette.onSurfaceVariant,
+                                          color: isSelected ? Colors.white : cat.color,
                                         ),
                                         const SizedBox(width: 6),
                                         Text(
-                                          cat,
+                                          cat.name,
                                           style: AppText.labelSm.copyWith(
                                             color: isSelected ? Colors.white : palette.onSurfaceVariant,
                                             fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,

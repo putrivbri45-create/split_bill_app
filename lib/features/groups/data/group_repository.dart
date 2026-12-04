@@ -375,14 +375,37 @@ class GroupRepositoryImpl implements GroupRepository {
 
   @override
   Future<void> addMember(String groupId, GroupMemberModel member) async {
+    final newId = member.id.isEmpty ? 'mem-${_uuid.v4().substring(0, 8)}' : member.id;
+    final newUserId = member.userId.isEmpty ? 'user-${_uuid.v4().substring(0, 8)}' : member.userId;
+    final populated = member.copyWith(id: newId, groupId: groupId, userId: newUserId);
+
     final idx = _mockGroups.indexWhere((g) => g.id == groupId);
     if (idx != -1) {
       final existing = _mockGroups[idx];
-      final updatedList = List<GroupMemberModel>.from(existing.members)..add(member);
+      final updatedList = List<GroupMemberModel>.from(existing.members)..add(populated);
       _mockGroups[idx] = existing.copyWith(
         members: updatedList,
         memberCount: updatedList.length,
       );
+    }
+
+    if (_db.isConfigured) {
+      try {
+        await _db.executeParams(
+          "INSERT OR IGNORE INTO group_members (id, group_id, user_id, role, display_name, phone_number, joined_at) VALUES (\$1, \$2, \$3, \$4, \$5, \$6, \$7);",
+          [
+            populated.id,
+            groupId,
+            populated.userId,
+            populated.role,
+            populated.userName,
+            populated.phoneNumber,
+            DateTime.now().toIso8601String(),
+          ],
+        );
+      } catch (e) {
+        debugPrint('Error adding member to SQLite: $e');
+      }
     }
   }
 

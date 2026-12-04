@@ -1,5 +1,7 @@
 import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import '../../../expenses/data/expense_repository.dart';
+import '../../../expenses/domain/models/expense_model.dart';
 import '../../data/group_repository.dart';
 import '../../domain/models/group_model.dart';
 
@@ -19,6 +21,11 @@ class CreateGroupEvent extends GroupEvent {
   final String createdBy;
   final String? description;
   final List<GroupMemberModel> members;
+  final double? initialAmount;
+  final String? payerId;
+  final String? payerName;
+  final String splitType;
+  final Map<String, double>? memberShares;
 
   const CreateGroupEvent({
     required this.name,
@@ -27,10 +34,27 @@ class CreateGroupEvent extends GroupEvent {
     required this.createdBy,
     this.description,
     required this.members,
+    this.initialAmount,
+    this.payerId,
+    this.payerName,
+    this.splitType = 'EQUAL',
+    this.memberShares,
   });
 
   @override
-  List<Object?> get props => [name, category, iconName, createdBy, description, members];
+  List<Object?> get props => [
+        name,
+        category,
+        iconName,
+        createdBy,
+        description,
+        members,
+        initialAmount,
+        payerId,
+        payerName,
+        splitType,
+        memberShares,
+      ];
 }
 
 class SelectGroupEvent extends GroupEvent {
@@ -45,6 +69,14 @@ class DeleteGroupEvent extends GroupEvent {
   const DeleteGroupEvent(this.groupId);
   @override
   List<Object?> get props => [groupId];
+}
+
+class AddGroupMembersEvent extends GroupEvent {
+  final String groupId;
+  final List<GroupMemberModel> members;
+  const AddGroupMembersEvent({required this.groupId, required this.members});
+  @override
+  List<Object?> get props => [groupId, members];
 }
 
 // STATES
@@ -93,13 +125,17 @@ class GroupError extends GroupState {
 // BLOC
 class GroupBloc extends Bloc<GroupEvent, GroupState> {
   final GroupRepository groupRepository;
+  final ExpenseRepository? expenseRepository;
 
-  GroupBloc({required this.groupRepository})
-      : super(GroupInitial()) {
+  GroupBloc({
+    required this.groupRepository,
+    this.expenseRepository,
+  }) : super(GroupInitial()) {
     on<LoadGroupsEvent>(_onLoadGroups);
     on<CreateGroupEvent>(_onCreateGroup);
     on<SelectGroupEvent>(_onSelectGroup);
     on<DeleteGroupEvent>(_onDeleteGroup);
+    on<AddGroupMembersEvent>(_onAddGroupMembers);
   }
 
   Future<void> _onLoadGroups(LoadGroupsEvent event, Emitter<GroupState> emit) async {
@@ -122,6 +158,69 @@ class GroupBloc extends Bloc<GroupEvent, GroupState> {
         description: event.description,
         members: event.members,
       );
+
+      final initialAmount = event.initialAmount ?? 0.0;
+      if (initialAmount > 0 && newGroup.members.isNotEmpty) {
+        final expRepo = expenseRepository ?? ExpenseRepositoryImpl();
+        final shares = event.memberShares;
+        final List<ExpenseSplitModel> splits = [];
+
+        if (shares != null && shares.isNotEmpty) {
+          for (final member in newGroup.members) {
+            final owed = shares[member.userId] ?? 0.0;
+            if (owed > 0) {
+              splits.add(ExpenseSplitModel(
+                id: '',
+                expenseId: '',
+                userId: member.userId,
+                userName: member.userName,
+                amountOwed: owed,
+              ));
+            }
+          }
+        } else {
+          final equalShare = initialAmount / newGroup.members.length;
+          for (final member in newGroup.members) {
+            splits.add(ExpenseSplitModel(
+              id: '',
+              expenseId: '',
+              userId: member.userId,
+              userName: member.userName,
+              amountOwed: equalShare,
+            ));
+          }
+        }
+
+        final resolvedPayer = newGroup.members.firstWhere(
+          (m) => m.userId == event.payerId,
+          orElse: () => newGroup.members.first,
+        );
+
+        await expRepo.addExpense(
+          ExpenseModel(
+            id: '',
+            groupId: newGroup.id,
+            payerId: resolvedPayer.userId,
+            payerName: event.payerName ?? resolvedPayer.userName,
+            title: 'Patungan ${newGroup.name}',
+            totalAmount: initialAmount,
+            splitType: event.splitType,
+            category: newGroup.category,
+            note: newGroup.description,
+            expenseDate: DateTime.now(),
+            createdAt: DateTime.now(),
+            splits: splits,
+          ),
+        );
+
+        final refreshedGroups = await groupRepository.getGroups();
+        final refreshedTarget = refreshedGroups.firstWhere(
+          (g) => g.id == newGroup.id,
+          orElse: () => newGroup,
+        );
+        emit(GroupLoaded(groups: refreshedGroups, selectedGroup: refreshedTarget));
+        return;
+      }
 
       final currentGroups = state is GroupLoaded ? (state as GroupLoaded).groups : <GroupModel>[];
       final updated = [newGroup, ...currentGroups];
@@ -156,6 +255,25 @@ class GroupBloc extends Bloc<GroupEvent, GroupState> {
       }
     } catch (e) {
       emit(GroupError('Gagal menghapus grup: ${e.toString()}'));
+    }
+  }
+
+  Future<void> _onAddGroupMembers(AddGroupMembersEvent event, Emitter<GroupState> emit) async {
+    try {
+      for (final member in event.members) {
+        await groupRepository.addMember(event.groupId, member);
+      }
+      final groups = await groupRepository.getGroups();
+      GroupModel? selected;
+      for (final g in groups) {
+        if (g.id == event.groupId) {
+          selected = g;
+          break;
+        }
+      }
+      emit(GroupLoaded(groups: groups, selectedGroup: selected));
+    } catch (e) {
+      emit(GroupError('Gagal menambah anggota: ${e.toString()}'));
     }
   }
 }

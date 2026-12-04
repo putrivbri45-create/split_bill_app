@@ -122,9 +122,51 @@ class DatabaseService {
     if (tables.isEmpty) {
       await _createTables(db);
       await _seedInitialData(db);
+    } else {
+      await _ensureFeatureTables(db);
     }
 
     return db;
+  }
+
+  Future<void> _ensureFeatureTables(DatabaseExecutor db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS expense_categories (
+        id TEXT PRIMARY KEY,
+        name TEXT UNIQUE NOT NULL,
+        icon_name TEXT NOT NULL DEFAULT 'category',
+        color_hex INTEGER NOT NULL DEFAULT 4278228616,
+        is_default INTEGER NOT NULL DEFAULT 0,
+        created_at TEXT
+      );
+    ''');
+
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS saved_contacts (
+        id TEXT PRIMARY KEY,
+        name TEXT NOT NULL,
+        phone_number TEXT NOT NULL,
+        email TEXT,
+        source TEXT DEFAULT 'local',
+        created_at TEXT
+      );
+    ''');
+
+    final catCountRes = await db.rawQuery('SELECT COUNT(*) FROM expense_categories;');
+    final catCount = catCountRes.isNotEmpty
+        ? int.tryParse(catCountRes.first.values.first?.toString() ?? '0') ?? 0
+        : 0;
+    if (catCount == 0) {
+      await _seedDefaultCategories(db);
+    }
+
+    final contactCountRes = await db.rawQuery('SELECT COUNT(*) FROM saved_contacts;');
+    final contactCount = contactCountRes.isNotEmpty
+        ? int.tryParse(contactCountRes.first.values.first?.toString() ?? '0') ?? 0
+        : 0;
+    if (contactCount == 0) {
+      await _seedDefaultContacts(db);
+    }
   }
 
   Future<void> _createTables(DatabaseExecutor db) async {
@@ -217,6 +259,28 @@ class DatabaseService {
     await db.execute('CREATE INDEX IF NOT EXISTS idx_splits_expense ON expense_splits(expense_id);');
     await db.execute('CREATE INDEX IF NOT EXISTS idx_settlements_group ON settlements(group_id);');
     await db.execute('CREATE INDEX IF NOT EXISTS idx_members_group ON group_members(group_id);');
+
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS expense_categories (
+        id TEXT PRIMARY KEY,
+        name TEXT UNIQUE NOT NULL,
+        icon_name TEXT NOT NULL DEFAULT 'category',
+        color_hex INTEGER NOT NULL DEFAULT 4278228616,
+        is_default INTEGER NOT NULL DEFAULT 0,
+        created_at TEXT
+      );
+    ''');
+
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS saved_contacts (
+        id TEXT PRIMARY KEY,
+        name TEXT NOT NULL,
+        phone_number TEXT NOT NULL,
+        email TEXT,
+        source TEXT DEFAULT 'local',
+        created_at TEXT
+      );
+    ''');
   }
 
   Future<void> _seedInitialData(DatabaseExecutor db) async {
@@ -326,6 +390,42 @@ class DatabaseService {
       DateTime.now().subtract(const Duration(minutes: 45)).toIso8601String(),
       DateTime.now().subtract(const Duration(days: 1)).toIso8601String(),
     ]);
+
+    await _seedDefaultCategories(db);
+    await _seedDefaultContacts(db);
+  }
+
+  Future<void> _seedDefaultCategories(DatabaseExecutor db) async {
+    final now = DateTime.now().toIso8601String();
+    await db.rawInsert('''
+      INSERT OR IGNORE INTO expense_categories (id, name, icon_name, color_hex, is_default, created_at)
+      VALUES
+      ('cat-makanan', 'Makanan', 'restaurant', ?, 1, ?),
+      ('cat-transportasi', 'Transportasi', 'directions_bus', ?, 1, ?),
+      ('cat-belanja', 'Belanja', 'shopping_bag', ?, 1, ?),
+      ('cat-hiburan', 'Hiburan', 'sports_esports', ?, 1, ?),
+      ('cat-lainnya', 'Lainnya', 'more_horiz', ?, 1, ?);
+    ''', [
+      0xFFEA580C, now,
+      0xFF0284C7, now,
+      0xFFE11D48, now,
+      0xFF4F46E5, now,
+      0xFF0D9488, now,
+    ]);
+  }
+
+  Future<void> _seedDefaultContacts(DatabaseExecutor db) async {
+    final now = DateTime.now().toIso8601String();
+    await db.rawInsert('''
+      INSERT OR IGNORE INTO saved_contacts (id, name, phone_number, email, source, created_at)
+      VALUES
+      ('cnt-andi', 'Andi Pratama', '0812-1111-2222', 'andi@splitbill.id', 'local', ?),
+      ('cnt-budi', 'Budi Santoso', '0813-3333-4444', 'budi@splitbill.id', 'local', ?),
+      ('cnt-citra', 'Citra Lestari', '0812-5555-6666', 'citra@splitbill.id', 'local', ?),
+      ('cnt-dimas', 'Dimas Wijaya', '0813-7777-8888', 'dimas@splitbill.id', 'local', ?),
+      ('cnt-ani', 'Ani', '0812-9988-7766', 'ani@splitbill.id', 'local', ?),
+      ('cnt-dian', 'Dian', '0812-7788-9900', 'dian@splitbill.id', 'local', ?);
+    ''', [now, now, now, now, now, now]);
   }
 
   Object? _sanitizeArg(Object? arg) {

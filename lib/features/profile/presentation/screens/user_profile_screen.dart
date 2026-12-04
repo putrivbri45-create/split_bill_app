@@ -4,6 +4,7 @@ import '../../../../config/theme.dart';
 import '../../../../config/routes.dart';
 import '../../../auth/presentation/bloc/auth_bloc.dart';
 import '../../../groups/presentation/bloc/group_bloc.dart';
+import '../../../../shared/widgets/app_avatar.dart';
 import '../../../../shared/widgets/qris_modal.dart';
 
 class UserProfileScreen extends StatelessWidget {
@@ -36,6 +37,11 @@ class UserProfileScreen extends StatelessWidget {
           ],
         ),
         actions: [
+          IconButton(
+            icon: const Icon(Icons.settings_outlined),
+            tooltip: 'Pengaturan',
+            onPressed: () => Navigator.pushNamed(context, AppRoutes.settings),
+          ),
           IconButton(
             icon: const Icon(Icons.qr_code_2_rounded),
             onPressed: () {
@@ -81,40 +87,26 @@ class UserProfileScreen extends StatelessWidget {
                         Row(
                           children: [
                             GestureDetector(
-                              onTap: () => Navigator.pushNamed(context, AppRoutes.editProfile),
+                              onTap: () => Navigator.pushNamed(context, AppRoutes.profilePhoto),
                               child: Stack(
                                 children: [
-                                  Container(
-                                    width: 64,
-                                    height: 64,
-                                    decoration: BoxDecoration(
-                                      shape: BoxShape.circle,
-                                      color: AppColors.primaryFixedDim,
-                                      border: Border.all(color: Colors.white, width: 2),
-                                    ),
-                                    child: ClipOval(
-                                      child: Image.network(
-                                        avatarUrl,
-                                        width: 64,
-                                        height: 64,
-                                        fit: BoxFit.cover,
-                                        errorBuilder: (context, error, stackTrace) => Container(
-                                          color: AppColors.primaryFixedDim,
-                                          child: const Icon(Icons.person, size: 36, color: AppColors.primary),
-                                        ),
-                                      ),
-                                    ),
+                                  AppAvatar(
+                                    imageSource: avatarUrl,
+                                    fallbackName: fullName,
+                                    size: 64,
+                                    borderWidth: 2,
+                                    borderColor: Colors.white,
                                   ),
                                   Positioned(
                                     bottom: 0,
                                     right: 0,
                                     child: Container(
-                                      padding: const EdgeInsets.all(2),
+                                      padding: const EdgeInsets.all(3),
                                       decoration: const BoxDecoration(
                                         color: AppColors.primaryContainer,
                                         shape: BoxShape.circle,
                                       ),
-                                      child: const Icon(Icons.edit, size: 11, color: Colors.white),
+                                      child: const Icon(Icons.camera_alt_rounded, size: 11, color: Colors.white),
                                     ),
                                   ),
                                 ],
@@ -236,6 +228,14 @@ class UserProfileScreen extends StatelessWidget {
                     onTap: () => Navigator.pushNamed(context, AppRoutes.editProfile),
                   ),
                   _buildMenuItem(
+                    icon: Icons.photo_camera_outlined,
+                    iconBg: isDark ? const Color(0xFF132F28) : const Color(0xFFE6FFFA),
+                    iconFg: const Color(0xFF006C49),
+                    title: 'Foto Profil',
+                    subtitle: 'Ganti foto profil dari album atau kamera',
+                    onTap: () => Navigator.pushNamed(context, AppRoutes.profilePhoto),
+                  ),
+                  _buildMenuItem(
                     icon: Icons.groups_outlined,
                     iconBg: isDark ? const Color(0xFF132F28) : const Color(0xFFECFDF5),
                     iconFg: const Color(0xFF059669),
@@ -243,6 +243,14 @@ class UserProfileScreen extends StatelessWidget {
                     subtitle: 'Kelola daftar lingkaran split bill',
                     trailingBadge: '2 Aktif',
                     onTap: () => Navigator.pushNamed(context, AppRoutes.groupsList),
+                  ),
+                  _buildMenuItem(
+                    icon: Icons.category_outlined,
+                    iconBg: isDark ? const Color(0xFF2E2413) : const Color(0xFFFFF7ED),
+                    iconFg: const Color(0xFFEA580C),
+                    title: 'Kategori Pengeluaran',
+                    subtitle: 'Kelola makanan, transportasi, belanja & lainnya',
+                    onTap: () => Navigator.pushNamed(context, AppRoutes.expenseCategories),
                   ),
                   _buildMenuItem(
                     icon: Icons.pie_chart_outline_rounded,
@@ -298,6 +306,15 @@ class UserProfileScreen extends StatelessWidget {
               _buildMenuGroup(
                 palette,
                 [
+                  _buildMenuItem(
+                    icon: Icons.settings_outlined,
+                    iconBg: isDark ? const Color(0xFF132F28) : const Color(0xFFE6FFFA),
+                    iconFg: const Color(0xFF006C49),
+                    title: 'Pengaturan & Mode Gelap',
+                    subtitle: 'Tema gelap, bahasa, notifikasi & bantuan',
+                    trailingBadge: isDark ? 'Gelap' : 'Terang',
+                    onTap: () => Navigator.pushNamed(context, AppRoutes.settings),
+                  ),
                   _buildMenuItem(
                     icon: Icons.help_outline_rounded,
                     iconBg: isDark ? const Color(0xFF1E2838) : const Color(0xFFF1F5F9),

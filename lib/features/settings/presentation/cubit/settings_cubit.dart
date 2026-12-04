@@ -17,7 +17,7 @@ class SettingsState extends Equatable {
     this.isPushEnabled = true,
     this.isAutoReminderEnabled = true,
     this.currency = 'IDR (Rp)',
-    this.language = 'Bahasa Indonesia',
+    this.language = 'Indonesia',
   });
 
   bool get isDarkMode => themeMode == ThemeMode.dark;
@@ -60,6 +60,7 @@ class SettingsCubit extends Cubit<SettingsState> {
   static const String _keyBiometric = 'pref_biometric';
   static const String _keyPush = 'pref_push';
   static const String _keyAutoReminder = 'pref_auto_reminder';
+  static const String _keyLanguage = 'pref_language';
 
   Future<void> _loadPreferences() async {
     try {
@@ -68,13 +69,23 @@ class SettingsCubit extends Cubit<SettingsState> {
       final biometric = prefs.getBool(_keyBiometric) ?? true;
       final push = prefs.getBool(_keyPush) ?? true;
       final reminder = prefs.getBool(_keyAutoReminder) ?? true;
+      final language = prefs.getString(_keyLanguage) ?? 'Indonesia';
 
       emit(state.copyWith(
         themeMode: isDark ? ThemeMode.dark : ThemeMode.light,
         isBiometricEnabled: biometric,
         isPushEnabled: push,
         isAutoReminderEnabled: reminder,
+        language: language,
       ));
+    } catch (_) {}
+  }
+
+  Future<void> setLanguage(String language) async {
+    emit(state.copyWith(language: language));
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_keyLanguage, language);
     } catch (_) {}
   }
 

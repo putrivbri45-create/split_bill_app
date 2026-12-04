@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:share_plus/share_plus.dart';
 import '../../../../config/theme.dart';
@@ -28,7 +29,7 @@ class _SplitSummaryScreenState extends State<SplitSummaryScreen> {
     context.read<SettlementBloc>().add(LoadSettlementsEvent(widget.group.id));
   }
 
-  void _onShareDetails([List<SettlementModel>? settlements]) {
+  String _buildSummaryText([List<SettlementModel>? settlements]) {
     final list = settlements ??
         (context.read<SettlementBloc>().state is SettlementLoaded
             ? (context.read<SettlementBloc>().state as SettlementLoaded).settlements
@@ -52,8 +53,24 @@ class _SplitSummaryScreenState extends State<SplitSummaryScreen> {
 
     buffer.writeln('');
     buffer.writeln('Biar adil, nggak ribet! Bayar langsung via QRIS di aplikasi Split Bill.');
+    return buffer.toString();
+  }
 
-    SharePlus.instance.share(ShareParams(text: buffer.toString()));
+  void _onShareDetails([List<SettlementModel>? settlements]) {
+    SharePlus.instance.share(ShareParams(text: _buildSummaryText(settlements)));
+  }
+
+  Future<void> _onCopySummary([List<SettlementModel>? settlements]) async {
+    final text = _buildSummaryText(settlements);
+    await Clipboard.setData(ClipboardData(text: text));
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Ringkasan utang berhasil disalin ke clipboard!'),
+          backgroundColor: AppColors.primaryContainer,
+        ),
+      );
+    }
   }
 
   void _openQris(SettlementModel settlement) {
@@ -343,19 +360,64 @@ class _SplitSummaryScreenState extends State<SplitSummaryScreen> {
               const SizedBox(height: 24),
 
               // CTA buttons
-              CustomButton(
-                text: 'Lihat Riwayat Pembayaran',
-                icon: Icons.receipt_long_rounded,
-                onPressed: () {
-                  Navigator.pushNamed(context, AppRoutes.history);
-                },
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: () {
+                        Navigator.pushNamed(
+                          context,
+                          AppRoutes.debtSummary,
+                          arguments: group,
+                        );
+                      },
+                      icon: const Icon(Icons.summarize_outlined, size: 18),
+                      label: const Text('Ringkasan Utang'),
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size.fromHeight(48),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: () {
+                        Navigator.pushNamed(
+                          context,
+                          AppRoutes.paymentReminder,
+                          arguments: group,
+                        );
+                      },
+                      icon: const Icon(Icons.notifications_active_outlined, size: 18),
+                      label: const Text('Pengingat Bayar'),
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size.fromHeight(48),
+                      ),
+                    ),
+                  ),
+                ],
               ),
               const SizedBox(height: 10),
               CustomButton(
-                text: 'Bagikan Rincian (PDF / WA)',
+                text: 'Salin Ringkasan Utang',
+                icon: Icons.copy_rounded,
+                onPressed: _onCopySummary,
+              ),
+              const SizedBox(height: 10),
+              CustomButton(
+                text: 'Bagikan via WhatsApp',
                 icon: Icons.share_rounded,
                 variant: ButtonVariant.secondary,
                 onPressed: _onShareDetails,
+              ),
+              const SizedBox(height: 10),
+              CustomButton(
+                text: 'Lihat Riwayat Pembayaran',
+                icon: Icons.receipt_long_rounded,
+                variant: ButtonVariant.outline,
+                onPressed: () {
+                  Navigator.pushNamed(context, AppRoutes.history);
+                },
               ),
 
               const SizedBox(height: 20),
