@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../config/theme.dart';
 import '../../../../config/routes.dart';
+import '../../../../core/firebase/firebase_service.dart';
 import '../../../../shared/widgets/app_avatar.dart';
 import '../../../../shared/widgets/balance_card.dart';
 import '../../../../shared/widgets/group_card.dart';
@@ -10,6 +11,7 @@ import '../../../../shared/widgets/custom_button.dart';
 import '../../../auth/presentation/bloc/auth_bloc.dart';
 import '../../../groups/domain/models/group_model.dart';
 import '../../../groups/presentation/bloc/group_bloc.dart';
+import '../../../groups/presentation/widgets/join_group_dialog.dart';
 import '../../../notifications/data/notification_repository.dart';
 
 class HomeDashboardScreen extends StatefulWidget {
@@ -25,7 +27,9 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
   @override
   void initState() {
     super.initState();
-    context.read<GroupBloc>().add(LoadGroupsEvent());
+    final authState = context.read<AuthBloc>().state;
+    final uid = authState is Authenticated ? authState.user.id : null;
+    context.read<GroupBloc>().add(WatchGroupsEvent(userId: uid));
   }
 
   Future<void> _confirmDeleteGroup(GroupModel group) async {
@@ -164,9 +168,13 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                               ),
                               const SizedBox(height: 2),
                               Text(
-                                'Yuk cek split bill-mu hari ini.',
+                                FirebaseService.instance.isFirebaseActive
+                                    ? 'Sinkronisasi realtime aktif • Multi-device'
+                                    : 'Yuk cek split bill-mu hari ini.',
                                 style: AppText.bodySm.copyWith(
-                                  color: palette.onSurfaceVariant,
+                                  color: FirebaseService.instance.isFirebaseActive
+                                      ? AppColors.primary
+                                      : palette.onSurfaceVariant,
                                 ),
                               ),
                             ],
@@ -305,11 +313,28 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                 const SizedBox(height: 20),
 
                 // Quick Action Buttons
-                CustomButton(
-                  text: '+ Buat Grup Baru',
-                  icon: Icons.group_add_rounded,
-                  onPressed: () =>
-                      Navigator.pushNamed(context, AppRoutes.createGroup),
+                Row(
+                  children: [
+                    Expanded(
+                      flex: 3,
+                      child: CustomButton(
+                        text: '+ Buat Grup',
+                        icon: Icons.group_add_rounded,
+                        onPressed: () =>
+                            Navigator.pushNamed(context, AppRoutes.createGroup),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      flex: 2,
+                      child: CustomButton(
+                        text: 'Gabung',
+                        icon: Icons.qr_code_2_rounded,
+                        variant: ButtonVariant.outline,
+                        onPressed: () => showJoinGroupDialog(context),
+                      ),
+                    ),
+                  ],
                 ),
                 const SizedBox(height: 10),
                 CustomButton(

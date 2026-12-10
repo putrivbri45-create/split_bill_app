@@ -4,6 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:share_plus/share_plus.dart';
 import '../../../../config/theme.dart';
 import '../../../../config/routes.dart';
+import '../../../../core/algorithm/debt_simplifier.dart';
 import '../../../../core/utils/currency_formatter.dart';
 import '../../../../shared/widgets/settlement_card.dart';
 import '../../../../shared/widgets/qris_modal.dart';
@@ -26,14 +27,63 @@ class _SplitSummaryScreenState extends State<SplitSummaryScreen> {
   @override
   void initState() {
     super.initState();
-    context.read<SettlementBloc>().add(LoadSettlementsEvent(widget.group.id));
+    context.read<SettlementBloc>().add(WatchSettlementsEvent(widget.group.id));
+  }
+
+  List<SettlementModel> _buildEffectiveSettlements(
+    GroupModel group,
+    List<SettlementModel> recorded,
+  ) {
+    final netBalances = <String, double>{
+      for (final m in group.members) m.userId: m.netBalance,
+    };
+    final userNames = <String, String>{
+      for (final m in group.members) m.userId: m.userName,
+    };
+    final simplified = DebtSimplifier.simplify(
+      netBalances: netBalances,
+      userNames: userNames,
+    );
+
+    final pendingFromBalances = simplified
+        .map(
+          (d) => SettlementModel(
+            id: 'pending-${d.debtorId}-${d.creditorId}',
+            groupId: group.id,
+            debtorId: d.debtorId,
+            debtorName: d.debtorName,
+            creditorId: d.creditorId,
+            creditorName: d.creditorName,
+            amount: d.amount,
+            status: 'PENDING',
+            settledAt: DateTime.now(),
+          ),
+        )
+        .toList();
+
+    final completed = recorded
+        .where((s) => s.status.toUpperCase() == 'COMPLETED')
+        .toList();
+
+    if (pendingFromBalances.isNotEmpty || completed.isNotEmpty) {
+      return [...pendingFromBalances, ...completed];
+    }
+    return recorded;
   }
 
   String _buildSummaryText([List<SettlementModel>? settlements]) {
-    final list = settlements ??
+    final groupState = context.read<GroupBloc>().state;
+    final group = (groupState is GroupLoaded)
+        ? groupState.groups.firstWhere(
+            (g) => g.id == widget.group.id,
+            orElse: () => widget.group,
+          )
+        : widget.group;
+    final recorded = settlements ??
         (context.read<SettlementBloc>().state is SettlementLoaded
             ? (context.read<SettlementBloc>().state as SettlementLoaded).settlements
             : <SettlementModel>[]);
+    final list = settlements ?? _buildEffectiveSettlements(group, recorded);
 
     final buffer = StringBuffer();
     buffer.writeln('*Rincian Pembagian Split Bill: ${widget.group.name}*');
@@ -83,13 +133,14 @@ class _SplitSummaryScreenState extends State<SplitSummaryScreen> {
         context.read<SettlementBloc>().add(
           RecordSettlementEvent(
             settlement.copyWith(
+              id: settlement.id.startsWith('pending-') ? '' : settlement.id,
               status: 'COMPLETED',
               method: 'QRIS Instan',
               settledAt: DateTime.now(),
             ),
           ),
         );
-        context.read<GroupBloc>().add(LoadGroupsEvent());
+        context.read<GroupBloc>().add(const LoadGroupsEvent());
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text('Pembayaran ${CurrencyFormatter.format(settlement.amount)} berhasil dikonfirmasi!'),
@@ -199,10 +250,14 @@ class _SplitSummaryScreenState extends State<SplitSummaryScreen> {
                     const SizedBox(height: 12),
                     BlocBuilder<SettlementBloc, SettlementState>(
                       builder: (context, state) {
-                        final count = state is SettlementLoaded ? state.settlements.length : 0;
-                        final countText = count > 0
-                            ? 'Disederhanakan menjadi $count transaksi pembayaran termudah'
-                            : 'Semua saldo seimbang atau tidak ada tagihan tertunda';
+                        final rawList = state is SettlementLoaded ? state.settlements : <SettlementModel>[];
+                        final effectiveList = _buildEffectiveSettlements(group, rawList);
+                        final pendingCount = effectiveList.where((s) => s.status.toUpperCase() != 'COMPLETED').length;
+                        final countText = pendingCount > 0
+                            ? 'Disederhanakan menjadi $pendingCount transaksi pembayaran termudah'
+                            : (effectiveList.isNotEmpty
+                                ? 'Semua ${effectiveList.length} pembayaran telah selesai ✓'
+                                : 'Semua saldo seimbang atau tidak ada tagihan tertunda');
                         return Row(
                           children: [
                             const Icon(Icons.check_circle_outline_rounded, color: Color(0xFF6FFBBE), size: 16),
@@ -229,7 +284,8 @@ class _SplitSummaryScreenState extends State<SplitSummaryScreen> {
               // Section Header
               BlocBuilder<SettlementBloc, SettlementState>(
                 builder: (context, state) {
-                  final count = state is SettlementLoaded ? state.settlements.length : 0;
+                  final rawList = state is SettlementLoaded ? state.settlements : <SettlementModel>[];
+                  final count = _buildEffectiveSettlements(group, rawList).length;
                   return Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
@@ -269,7 +325,7 @@ class _SplitSummaryScreenState extends State<SplitSummaryScreen> {
                   }
 
                   if (state is SettlementLoaded) {
-                    final list = state.settlements;
+                    final list = _buildEffectiveSettlements(group, state.settlements);
                     if (list.isEmpty) {
                       return Container(
                         padding: const EdgeInsets.all(24),

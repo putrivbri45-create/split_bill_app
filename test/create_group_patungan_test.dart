@@ -31,6 +31,9 @@ class _FakeAuthRepo implements AuthRepository {
       throw UnimplementedError();
 
   @override
+  Future<UserModel?> findUserByIdentifier(String query) async => null;
+
+  @override
   Future<void> logout() async {}
 
   @override
@@ -94,6 +97,17 @@ class _FakeGroupRepo implements GroupRepository {
   @override
   Future<List<GroupModel>> getGroups({String? userId}) async =>
       List.from(groups);
+
+  @override
+  Stream<List<GroupModel>> watchGroups({String? userId}) =>
+      Stream.value(List.from(groups));
+
+  @override
+  Future<GroupModel> joinGroupByInviteCode({
+    required String inviteCode,
+    required GroupMemberModel member,
+  }) async =>
+      throw UnimplementedError();
 }
 
 class _FakeExpenseRepo implements ExpenseRepository {
@@ -107,7 +121,11 @@ class _FakeExpenseRepo implements ExpenseRepository {
   }
 
   @override
-  Future<void> deleteExpense(String expenseId) async {}
+  Future<void> deleteExpense(String expenseId, {String? groupId}) async {}
+
+  @override
+  Stream<List<ExpenseModel>> watchExpensesByGroup(String groupId) =>
+      Stream.value(savedExpenses.where((e) => e.groupId == groupId).toList());
 
   @override
   Future<List<ExpenseModel>> getAllExpenses() async => List.from(savedExpenses);

@@ -152,6 +152,10 @@ class DatabaseService {
       );
     ''');
 
+    try {
+      await db.execute('ALTER TABLE groups ADD COLUMN invite_code TEXT;');
+    } catch (_) {}
+
     final catCountRes = await db.rawQuery('SELECT COUNT(*) FROM expense_categories;');
     final catCount = catCountRes.isNotEmpty
         ? int.tryParse(catCountRes.first.values.first?.toString() ?? '0') ?? 0
@@ -191,7 +195,8 @@ class DatabaseService {
         icon_name TEXT DEFAULT 'group',
         created_by TEXT,
         created_at TEXT,
-        description TEXT
+        description TEXT,
+        invite_code TEXT
       );
     ''');
 
@@ -281,6 +286,10 @@ class DatabaseService {
         created_at TEXT
       );
     ''');
+
+    try {
+      await db.execute('ALTER TABLE groups ADD COLUMN invite_code TEXT;');
+    } catch (_) {}
   }
 
   Future<void> _seedInitialData(DatabaseExecutor db) async {

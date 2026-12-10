@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../config/theme.dart';
 import '../../../../core/algorithm/split_calculator.dart';
+import '../../../../core/firebase/firebase_service.dart';
 import '../../../../core/utils/currency_formatter.dart';
 import '../../../../shared/widgets/custom_button.dart';
+import '../../../auth/data/auth_repository.dart';
 import '../../../auth/presentation/bloc/auth_bloc.dart';
 import '../bloc/group_bloc.dart';
 import '../../domain/models/contact_model.dart';
@@ -63,31 +65,34 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> {
         role: 'admin',
         userName: creatorName,
         phoneNumber: creatorPhone,
+        avatarUrl: currentUser?.avatarUrl,
       ),
-      const GroupMemberModel(
-        id: 'mem-ani',
-        groupId: '',
-        userId: 'user-ani-02',
-        role: 'member',
-        userName: 'Ani',
-        phoneNumber: '0812-9988-7766',
-      ),
-      const GroupMemberModel(
-        id: 'mem-budi',
-        groupId: '',
-        userId: 'user-budi-03',
-        role: 'member',
-        userName: 'Budi',
-        phoneNumber: '0813-1122-3344',
-      ),
-      const GroupMemberModel(
-        id: 'mem-citra',
-        groupId: '',
-        userId: 'user-citra-04',
-        role: 'member',
-        userName: 'Citra',
-        phoneNumber: '0815-5566-7788',
-      ),
+      if (!FirebaseService.instance.isFirebaseActive) ...const [
+        GroupMemberModel(
+          id: 'mem-ani',
+          groupId: '',
+          userId: 'user-ani-02',
+          role: 'member',
+          userName: 'Ani',
+          phoneNumber: '0812-9988-7766',
+        ),
+        GroupMemberModel(
+          id: 'mem-budi',
+          groupId: '',
+          userId: 'user-budi-03',
+          role: 'member',
+          userName: 'Budi',
+          phoneNumber: '0813-1122-3344',
+        ),
+        GroupMemberModel(
+          id: 'mem-citra',
+          groupId: '',
+          userId: 'user-citra-04',
+          role: 'member',
+          userName: 'Citra',
+          phoneNumber: '0815-5566-7788',
+        ),
+      ],
     ];
 
     _payerId = _members.first.userId;
@@ -181,6 +186,107 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> {
             share > 0 ? share.round().toString() : '';
       }
     });
+  }
+
+  Future<void> _showInviteRegisteredUserDialog() async {
+    final queryCtrl = TextEditingController();
+    String? errorMsg;
+    bool searching = false;
+
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) {
+        return StatefulBuilder(
+          builder: (ctx, setDialogState) {
+            return AlertDialog(
+              title: const Text('Undang Akun Terdaftar'),
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Text(
+                    'Cari teman yang sudah mendaftar di aplikasi menggunakan email atau nomor HP mereka.',
+                    style: TextStyle(fontSize: 12),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: queryCtrl,
+                    decoration: InputDecoration(
+                      labelText: 'Email atau No. HP',
+                      hintText: 'teman@email.com / 0812...',
+                      errorText: errorMsg,
+                    ),
+                  ),
+                ],
+              ),
+              actions: [
+                TextButton(
+                  onPressed: searching ? null : () => Navigator.pop(ctx),
+                  child: const Text('Batal'),
+                ),
+                ElevatedButton(
+                  onPressed: searching
+                      ? null
+                      : () async {
+                          final q = queryCtrl.text.trim();
+                          if (q.isEmpty) {
+                            setDialogState(() => errorMsg = 'Masukkan email atau nomor HP');
+                            return;
+                          }
+                          setDialogState(() {
+                            searching = true;
+                            errorMsg = null;
+                          });
+                          try {
+                            final authRepo =
+                                RepositoryProvider.of<AuthRepository>(context);
+                            final found = await authRepo.findUserByIdentifier(q);
+                            if (found == null) {
+                              setDialogState(() {
+                                searching = false;
+                                errorMsg = 'Akun "$q" tidak ditemukan. Anda juga dapat membagikan kode undangan setelah grup dibuat.';
+                              });
+                              return;
+                            }
+                            if (_members.any((m) => m.userId == found.id)) {
+                              setDialogState(() {
+                                searching = false;
+                                errorMsg = '${found.fullName} sudah ada di dalam daftar anggota.';
+                              });
+                              return;
+                            }
+                            if (!mounted) return;
+                            setState(() {
+                              _registerMember(GroupMemberModel(
+                                id: 'mem-${found.id}',
+                                groupId: '',
+                                userId: found.id,
+                                userName: found.fullName,
+                                phoneNumber: found.phoneNumber,
+                                avatarUrl: found.avatarUrl,
+                              ));
+                            });
+                            if (ctx.mounted) Navigator.pop(ctx);
+                          } catch (e) {
+                            setDialogState(() {
+                              searching = false;
+                              errorMsg = 'Gagal mencari akun: $e';
+                            });
+                          }
+                        },
+                  child: searching
+                      ? const SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Text('Undang'),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
   }
 
   void _showAddManualMemberDialog() {
@@ -1153,6 +1259,24 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> {
                   ),
                 ],
               ),
+              if (FirebaseService.instance.isFirebaseActive) ...[
+                const SizedBox(height: 10),
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton.icon(
+                    onPressed: _showInviteRegisteredUserDialog,
+                    icon: const Icon(Icons.alternate_email_rounded, size: 16),
+                    label: const Text('Undang Teman via Email / No. HP Terdaftar'),
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size.fromHeight(44),
+                      side: BorderSide(
+                        color: AppColors.primaryContainer.withValues(alpha: 0.5),
+                      ),
+                      foregroundColor: AppColors.primary,
+                    ),
+                  ),
+                ),
+              ],
 
               const SizedBox(height: 28),
 

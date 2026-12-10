@@ -5,6 +5,7 @@ import '../../../../config/routes.dart';
 import '../../../../shared/widgets/group_card.dart';
 import '../../domain/models/group_model.dart';
 import '../bloc/group_bloc.dart';
+import '../widgets/join_group_dialog.dart';
 
 class GroupsListScreen extends StatefulWidget {
   const GroupsListScreen({super.key});
@@ -94,6 +95,12 @@ class _GroupsListScreenState extends State<GroupsListScreen> {
         ),
         actions: [
           IconButton(
+            tooltip: 'Gabung Grup via Kode',
+            icon: const Icon(Icons.qr_code_2_rounded),
+            onPressed: () => showJoinGroupDialog(context),
+          ),
+          IconButton(
+            tooltip: 'Buat Grup Baru',
             icon: const Icon(Icons.group_add_rounded),
             onPressed: () => Navigator.pushNamed(context, AppRoutes.createGroup),
           ),

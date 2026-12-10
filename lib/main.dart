@@ -4,6 +4,7 @@ import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'config/routes.dart';
 import 'config/theme.dart';
 import 'core/database/database_service.dart';
+import 'core/firebase/firebase_service.dart';
 import 'features/auth/data/auth_repository.dart';
 import 'features/auth/presentation/bloc/auth_bloc.dart';
 import 'features/groups/data/contact_repository.dart';
@@ -19,18 +20,25 @@ import 'features/settings/presentation/cubit/settings_cubit.dart';
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  // Initialize SQLite database
-  try {
-    await DatabaseService.instance.init();
-  } catch (e) {
-    debugPrint('Database init error: $e');
-  }
-
-  // Load environment variables gracefully
+  // Load environment variables first so FirebaseService can read FIREBASE_* keys if provided
   try {
     await dotenv.load(fileName: '.env');
   } catch (_) {
     // If .env is missing or unreadable, default safe fallback is handled in services
+  }
+
+  // Initialize Firebase (Auth + Cloud Firestore Realtime) when configured
+  try {
+    await FirebaseService.instance.init();
+  } catch (e) {
+    debugPrint('Firebase init error: $e');
+  }
+
+  // Initialize SQLite database (local fallback & caches)
+  try {
+    await DatabaseService.instance.init();
+  } catch (e) {
+    debugPrint('Database init error: $e');
   }
 
   runApp(const SplitBillApp());
@@ -41,7 +49,6 @@ class SplitBillApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Repositories
     final authRepository = AuthRepositoryImpl();
     final groupRepository = GroupRepositoryImpl();
     final expenseRepository = ExpenseRepositoryImpl();
@@ -54,7 +61,9 @@ class SplitBillApp extends StatelessWidget {
         RepositoryProvider<AuthRepository>.value(value: authRepository),
         RepositoryProvider<GroupRepository>.value(value: groupRepository),
         RepositoryProvider<ExpenseRepository>.value(value: expenseRepository),
-        RepositoryProvider<SettlementRepository>.value(value: settlementRepository),
+        RepositoryProvider<SettlementRepository>.value(
+          value: settlementRepository,
+        ),
         RepositoryProvider<CategoryRepository>.value(value: categoryRepository),
         RepositoryProvider<ContactRepository>.value(value: contactRepository),
       ],
@@ -76,21 +85,37 @@ class SplitBillApp extends StatelessWidget {
             create: (_) => ExpenseBloc(expenseRepository: expenseRepository),
           ),
           BlocProvider<SettlementBloc>(
-            create: (_) => SettlementBloc(settlementRepository: settlementRepository),
+            create: (_) =>
+                SettlementBloc(settlementRepository: settlementRepository),
           ),
         ],
-        child: BlocBuilder<SettingsCubit, SettingsState>(
-          builder: (context, settingsState) {
-            return MaterialApp(
-              title: 'Split Bill',
-              debugShowCheckedModeBanner: false,
-              themeMode: settingsState.themeMode,
-              theme: AppTheme.lightTheme,
-              darkTheme: AppTheme.darkTheme,
-              initialRoute: AppRoutes.splash,
-              onGenerateRoute: AppRoutes.onGenerateRoute,
-            );
+        child: BlocListener<AuthBloc, AuthState>(
+          listener: (context, authState) {
+            if (authState is Authenticated) {
+              context
+                  .read<GroupBloc>()
+                  .add(WatchGroupsEvent(userId: authState.user.id));
+            } else if (authState is Unauthenticated) {
+              context.read<GroupBloc>().add(const StopGroupsWatchEvent());
+              context.read<ExpenseBloc>().add(const StopExpensesWatchEvent());
+              context
+                  .read<SettlementBloc>()
+                  .add(const StopSettlementsWatchEvent());
+            }
           },
+          child: BlocBuilder<SettingsCubit, SettingsState>(
+            builder: (context, settingsState) {
+              return MaterialApp(
+                title: 'Split Bill',
+                debugShowCheckedModeBanner: false,
+                themeMode: settingsState.themeMode,
+                theme: AppTheme.lightTheme,
+                darkTheme: AppTheme.darkTheme,
+                initialRoute: AppRoutes.splash,
+                onGenerateRoute: AppRoutes.onGenerateRoute,
+              );
+            },
+          ),
         ),
       ),
     );

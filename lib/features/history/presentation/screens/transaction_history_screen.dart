@@ -4,6 +4,7 @@ import '../../../../config/routes.dart';
 import '../../../../config/theme.dart';
 import '../../../../core/utils/currency_formatter.dart';
 import '../../../../shared/widgets/delete_expense_dialog.dart';
+import '../../../auth/presentation/bloc/auth_bloc.dart';
 import '../../../expenses/data/category_repository.dart';
 import '../../../expenses/data/expense_repository.dart';
 import '../../../expenses/domain/models/category_model.dart';
@@ -53,6 +54,10 @@ class _TransactionHistoryScreenState extends State<TransactionHistoryScreen> {
       } catch (_) {
         categoryRepo = CategoryRepositoryImpl();
       }
+      AuthState? authState;
+      try {
+        authState = context.read<AuthBloc>().state;
+      } catch (_) {}
 
       final expenses = await expenseRepo.getAllExpenses();
       final settlements = await settlementRepo.getAllSettlements();
@@ -60,11 +65,16 @@ class _TransactionHistoryScreenState extends State<TransactionHistoryScreen> {
 
       final List<Map<String, dynamic>> list = [];
 
+      final currentUser = authState is Authenticated ? authState.user : null;
+      final currentUserId = currentUser?.id ?? 'user-putri-01';
+      final currentUserName = currentUser?.fullName.toLowerCase() ?? 'putri';
+
       for (final e in expenses) {
         final resolvedCat = ExpenseCategoryModel.resolve(e.category, categories);
-        final isPayerPutri =
-            e.payerId == 'user-putri-01' || e.payerName.toLowerCase().contains('putri');
-        final badge = isPayerPutri
+        final isPayerMe = e.payerId == currentUserId ||
+            (currentUser == null && e.payerName.toLowerCase().contains('putri')) ||
+            (currentUser != null && e.payerName.toLowerCase() == currentUserName);
+        final badge = isPayerMe
             ? 'Kamu bayar ${CurrencyFormatter.format(e.totalAmount)}'
             : 'Dibayar oleh ${e.payerName}';
 

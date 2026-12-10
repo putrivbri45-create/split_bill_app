@@ -52,12 +52,17 @@ class MockAuthRepository implements AuthRepository {
   }
 
   @override
+  Future<UserModel?> findUserByIdentifier(String query) async => null;
+
+  @override
   Future<void> logout() async {}
 }
 
 class MockGroupRepository implements GroupRepository {
   @override
   Future<List<GroupModel>> getGroups({String? userId}) async => [];
+  @override
+  Stream<List<GroupModel>> watchGroups({String? userId}) => Stream.value([]);
   @override
   Future<GroupModel> getGroupById(String id) async => throw UnimplementedError();
   @override
@@ -68,6 +73,11 @@ class MockGroupRepository implements GroupRepository {
     required String createdBy,
     String? description,
     required List<GroupMemberModel> members,
+  }) async => throw UnimplementedError();
+  @override
+  Future<GroupModel> joinGroupByInviteCode({
+    required String inviteCode,
+    required GroupMemberModel member,
   }) async => throw UnimplementedError();
   @override
   Future<void> addMember(String groupId, GroupMemberModel member) async {}

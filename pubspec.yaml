@@ -54,6 +54,9 @@ dependencies:
   path: ^1.9.1
   image_picker: ^1.2.4
   flutter_contacts: ^2.6.0
+  firebase_core: ^5.2.0
+  firebase_auth: ^7.1.0
+  cloud_firestore: ^7.2.0
 
 dev_dependencies:
   flutter_test:

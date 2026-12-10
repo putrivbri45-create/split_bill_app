@@ -99,6 +99,7 @@ class GroupModel extends Equatable {
   final double userCredit; // Amount current user is owed
   final List<GroupMemberModel> members;
   final String? description;
+  final String? inviteCode;
 
   const GroupModel({
     required this.id,
@@ -114,6 +115,7 @@ class GroupModel extends Equatable {
     this.userCredit = 0.0,
     this.members = const [],
     this.description,
+    this.inviteCode,
   });
 
   GroupModel copyWith({
@@ -130,6 +132,7 @@ class GroupModel extends Equatable {
     double? userCredit,
     List<GroupMemberModel>? members,
     String? description,
+    String? inviteCode,
   }) {
     return GroupModel(
       id: id ?? this.id,
@@ -145,6 +148,7 @@ class GroupModel extends Equatable {
       userCredit: userCredit ?? this.userCredit,
       members: members ?? this.members,
       description: description ?? this.description,
+      inviteCode: inviteCode ?? this.inviteCode,
     );
   }
 
@@ -163,6 +167,7 @@ class GroupModel extends Equatable {
       'user_credit': userCredit,
       'members': members.map((m) => m.toJson()).toList(),
       'description': description,
+      'invite_code': inviteCode,
     };
   }
 
@@ -186,6 +191,7 @@ class GroupModel extends Equatable {
               .toList() ??
           [],
       description: json['description'] as String?,
+      inviteCode: json['invite_code'] as String?,
     );
   }
 
@@ -210,5 +216,6 @@ class GroupModel extends Equatable {
         userCredit,
         members,
         description,
+        inviteCode,
       ];
 }

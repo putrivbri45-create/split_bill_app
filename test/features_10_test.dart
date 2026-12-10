@@ -49,6 +49,9 @@ class _FakeAuthRepo implements AuthRepository {
       throw UnimplementedError();
 
   @override
+  Future<UserModel?> findUserByIdentifier(String query) async => null;
+
+  @override
   Future<void> logout() async {}
 
   @override
@@ -154,9 +157,13 @@ class _FakeExpenseRepo implements ExpenseRepository {
   Future<ExpenseModel> addExpense(ExpenseModel expense) async => expense;
 
   @override
-  Future<void> deleteExpense(String expenseId) async {
+  Future<void> deleteExpense(String expenseId, {String? groupId}) async {
     _items.removeWhere((e) => e.id == expenseId);
   }
+
+  @override
+  Stream<List<ExpenseModel>> watchExpensesByGroup(String groupId) =>
+      Stream.value(_items.where((e) => e.groupId == groupId).toList());
 
   @override
   Future<List<ExpenseModel>> getAllExpenses() async => List.from(_items);
@@ -175,6 +182,10 @@ class _FakeSettlementRepo implements SettlementRepository {
 
   @override
   Future<List<SettlementModel>> getSettlementsByGroup(String groupId) async => [];
+
+  @override
+  Stream<List<SettlementModel>> watchSettlementsByGroup(String groupId) =>
+      Stream.value([]);
 
   @override
   Future<SettlementModel> recordSettlement(SettlementModel settlement) async =>
@@ -204,6 +215,16 @@ class _FakeGroupRepo implements GroupRepository {
 
   @override
   Future<List<GroupModel>> getGroups({String? userId}) async => [];
+
+  @override
+  Stream<List<GroupModel>> watchGroups({String? userId}) => Stream.value([]);
+
+  @override
+  Future<GroupModel> joinGroupByInviteCode({
+    required String inviteCode,
+    required GroupMemberModel member,
+  }) async =>
+      throw UnimplementedError();
 }
 
 class _FakeContactRepo implements ContactRepository {

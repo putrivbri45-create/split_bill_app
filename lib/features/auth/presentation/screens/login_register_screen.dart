@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../config/theme.dart';
 import '../../../../config/routes.dart';
+import '../../../../core/firebase/firebase_service.dart';
 import '../../../../shared/widgets/custom_button.dart';
 import '../bloc/auth_bloc.dart';
 
@@ -19,8 +20,12 @@ class _LoginRegisterScreenState extends State<LoginRegisterScreen> {
 
   final TextEditingController _nameController = TextEditingController();
   final TextEditingController _phoneController = TextEditingController();
-  final TextEditingController _identifierController = TextEditingController(text: 'putrivbri@splitbill.id');
-  final TextEditingController _passwordController = TextEditingController(text: 'password123');
+  late final TextEditingController _identifierController = TextEditingController(
+    text: FirebaseService.instance.isFirebaseActive ? '' : 'putrivbri@splitbill.id',
+  );
+  late final TextEditingController _passwordController = TextEditingController(
+    text: FirebaseService.instance.isFirebaseActive ? '' : 'password123',
+  );
 
   @override
   void dispose() {
